@@ -160,7 +160,7 @@ enter()
 waitForText("MARK_AUTHKEYS_1_1", "180")
 time.sleep(2)
 
-# --- 3.6 AcceptEnv, via the sanctioned drop-in directory ---------------------
+# --- 3.6 AcceptEnv and PerSourcePenalties, via the sanctioned drop-in directory
 # The sshd_config that openssh_configure_do() generates has NO AcceptEnv line,
 # and build.py's SendEnv check requires the guest to accept GITHUB_* (run
 # 32076620269 died exactly there: "SendEnv is not working" after an otherwise
@@ -172,8 +172,10 @@ time.sleep(2)
 # setting survives regeneration, this build's reboot, and every boot of the
 # exported image (anyvm's runtime relies on SendEnv the same way). Written
 # BEFORE the reboot so the rebooted sshd starts with it already in force.
+# PerSourcePenalties: build.py turns it off in sshd_config for every guest (see
+# SSHD_PENALTIES_OFF there), which is lost here for the same reason.
 string("mkdir -p /usr/local/etc/ssh/sshd_config.d && "
-       "printf 'AcceptEnv *\\n' > /usr/local/etc/ssh/sshd_config.d/anyvm.conf; "
+       "printf 'AcceptEnv *\\nPerSourcePenalties no\\n' > /usr/local/etc/ssh/sshd_config.d/anyvm.conf; "
        "echo MARK_ACCEPTENV_$?")
 enter()
 waitForText("MARK_ACCEPTENV_0", "120")
@@ -294,6 +296,13 @@ time.sleep(2)
 string("echo MARK_ACCEPTENV2_$(/usr/local/sbin/sshd -T 2>/dev/null | grep -ci '^acceptenv')")
 enter()
 waitForText("MARK_ACCEPTENV2_1", "180")
+time.sleep(2)
+
+string("echo MARK_PENALTIES_$(/usr/local/sbin/sshd -T 2>/dev/null | grep -ci '^persourcepenalties no$')")
+enter()
+if waitForText("MARK_PENALTIES_1", "180") != 0:
+    log("opnsense enablessh: sshd still has PerSourcePenalties on")
+    sys.exit(1)
 time.sleep(2)
 
 log("opnsense enablessh: WAN has an address and sshd is listening")
